@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>晨食記 - 每日早餐配對</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        sun: {
+                            50: '#fffbf0',
+                            100: '#fff4c6',
+                            200: '#ffe688',
+                            300: '#ffd24a',
+                            400: '#ffbe1a', // 陽光金
+                            500: '#f9a000',
+                            600: '#dd7b00',
+                        },
+                        wood: {
+                            50: '#f7f5f3',
+                            100: '#eaddd5',
+                            200: '#d6c0b3',
+                            300: '#bf9e8d', // 淺木
+                            400: '#a67c68',
+                            500: '#8d6e63', // 深木
+                            600: '#75544a',
+                            700: '#5d4139',
+                            800: '#4e3631', // 幾乎黑的木頭
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #fcfbf9; /* 暖白牆面 */
+            color: #4e3631;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* 自定義 Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d6c0b3; 
+            border-radius: 10px;
+        }
+        .wood-card {
+            background-color: white;
+            border: 1px solid #eaddd5;
+            box-shadow: 0 4px 6px -1px rgba(141, 110, 99, 0.1), 0 2px 4px -1px rgba(141, 110, 99, 0.06);
+        }
+        .btn-primary {
+            background-color: #ffbe1a;
+            color: #5d4139;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        .btn-primary:active {
+            background-color: #f9a000;
+            transform: scale(0.98);
+        }
+        .btn-danger {
+            background-color: #ef4444;
+            color: white;
+        }
+        /* Modal 動畫 */
+        .modal-enter {
+            opacity: 0;
+            transform: scale(0.95);
+        }
+        .modal-enter-active {
+            opacity: 1;
+            transform: scale(1);
+            transition: opacity 300ms, transform 300ms;
+        }
+        .modal-exit {
+            opacity: 0;
+            transform: scale(0.95);
+            transition: opacity 200ms, transform 200ms;
+        }
+        
+        /* 隱藏 Checkbox 原生樣式，使用自定義樣式 */
+        .custom-checkbox:checked + div {
+            background-color: #ffbe1a;
+            border-color: #ffbe1a;
+            color: #5d4139;
+        }
+        .disabled-food {
+            opacity: 0.5;
+            pointer-events: none;
+            filter: grayscale(100%);
+            background-color: #f3f4f6;
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen overflow-hidden">
+
+    <header class="bg-white shadow-sm z-10 p-4 text-center border-b border-wood-100 flex justify-between items-center">
+        <h1 class="text-xl font-bold text-wood-700 tracking-wide">
+            <i class="fa-solid fa-mug-hot text-sun-400 mr-2"></i>晨食記
+        </h1>
+        <button onclick="switchTab('settings')" class="text-wood-500 hover:text-wood-700">
+            <i class="fa-solid fa-gear text-xl"></i>
+        </button>
+    </header>
+
+    <main id="app-content" class="flex-1 overflow-y-auto p-4 pb-24 relative">
+        </main>
+
+    <nav class="bg-white border-t border-wood-100 fixed bottom-0 w-full z-20 pb-safe">
+        <div class="flex justify-around items-center h-16">
+            <button onclick="switchTab('record')" class="nav-btn flex flex-col items-center justify-center w-full h-full text-wood-400 focus:text-sun-600 active-tab">
+                <i class="fa-solid fa-pen-to-square text-xl mb-1"></i>
+                <span class="text-xs">紀錄</span>
+            </button>
+            <button onclick="switchTab('list')" class="nav-btn flex flex-col items-center justify-center w-full h-full text-wood-400 focus:text-sun-600">
+                <i class="fa-solid fa-list-ul text-xl mb-1"></i>
+                <span class="text-xs">清單</span>
+            </button>
+            <button onclick="switchTab('stock')" class="nav-btn flex flex-col items-center justify-center w-full h-full text-wood-400 focus:text-sun-600">
+                <i class="fa-solid fa-boxes-packing text-xl mb-1"></i>
+                <span class="text-xs">庫存</span>
+            </button>
+            <button onclick="switchTab('history')" class="nav-btn flex flex-col items-center justify-center w-full h-full text-wood-400 focus:text-sun-600">
+                <i class="fa-solid fa-clock-rotate-left text-xl mb-1"></i>
+                <span class="text-xs">歷程</span>
+            </button>
+        </div>
+    </nav>
+
+    <div id="custom-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 wood-card transform transition-all modal-content">
+            <h3 id="modal-title" class="text-lg font-bold text-wood-800 mb-2">提示</h3>
+            <p id="modal-message" class="text-wood-600 mb-6 text-sm leading-relaxed"></p>
+            <div class="flex justify-end gap-3" id="modal-actions">
+                </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 資料結構與初始化 ---
+        const DB_KEY = 'morning_eats_db_v1';
+        
+        // 預設食物 Icon 清單 (Font Awesome)
+        const FOOD_ICONS = [
+            { label: '麵包/吐司', value: 'fa-bread-slice' },
+            { label: '雞蛋', value: 'fa-egg' },
+            { label: '培根/肉', value: 'fa-bacon' },
+            { label: '漢堡', value: 'fa-burger' },
+            { label: '熱狗', value: 'fa-hotdog' },
+            { label: '三明治', value: 'fa-sandwich' }, // Note: FA Pro sometimes, check free
+            { label: '飯', value: 'fa-bowl-rice' },
+            { label: '麵', value: 'fa-bowl-food' },
+            { label: '蘋果', value: 'fa-apple-whole' },
+            { label: '紅蘿蔔', value: 'fa-carrot' },
+            { label: '檸檬', value: 'fa-lemon' },
+            { label: '葉菜', value: 'fa-leaf' },
+            { label: '咖啡', value: 'fa-mug-hot' },
+            { label: '牛奶/水', value: 'fa-glass-water' },
+            { label: '起司', value: 'fa-cheese' },
+            { label: '魚', value: 'fa-fish' },
+            { label: '蝦', value: 'fa-shrimp' },
+            { label: '披薩', value: 'fa-pizza-slice' },
+            { label: '餅乾', value: 'fa-cookie' },
+            { label: '冰淇淋', value: 'fa-ice-cream' },
+            { label: '蛋糕', value: 'fa-cake-candles' },
+            { label: '餐具', value: 'fa-utensils' }
+        ];
+
+        let db = {
+            users: [], // { id, name }
+            foods: {
+                starch: [], // { id, name, icon, inStock: true }
+                protein: [],
+                produce: [] // 蔬果
+            }, 
+            records: [], // { id, userId, userName, date, mealType, items: [], timestamp }
+            logs: [] // { timestamp, action, detail }
+        };
+
+        let currentTab = 'record';
+        // Record Flow State
+        let recordState = {
+            step: 1,
+            userId: null,
+            dateMode: 'today', // today, tomorrow, custom
+            customDate: '',
+            mealType: '',
+            selectedFoods: []
+        };
+
+        // --- 初始化 ---
+        function init() {
+            const saved = localStorage.getItem(DB_KEY);
+            if (saved) {
+                db = JSON.parse(saved);
+            } else {
+                // 預設資料
+                seedData();
+            }
+            renderView();
+        }
+
+        function seedData() {
+            db.users.push({ id: Date.now(), name: '自己' });
+            db.foods.starch.push({ id: 1, name: '吐司', icon: 'fa-bread-slice', inStock: true });
+            db.foods.protein.push({ id: 2, name: '荷包蛋', icon: 'fa-egg', inStock: true });
+            db.foods.produce.push({ id: 3, name: '蘋果', icon: 'fa-apple-whole', inStock: true });
+            saveDB();
+            logAction('系統初始化', '建立預設資料');
+        }
+
+        function saveDB() {
+            localStorage.setItem(DB_KEY, JSON.stringify(db));
+        }
+
+        function logAction(action, detail) {
+            db.logs.unshift({
+                timestamp: new Date().toISOString(),
+                action,
+                detail
+            });
+            // 限制 Log 數量，避免過大
+            if (db.logs.length > 200) db.logs.pop();
+            saveDB();
+        }
+
+        // --- 視圖渲染 ---
+
+        function switchTab(tabName) {
+            currentTab = tabName;
+            // 更新底部導航樣式
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-sun-600', 'font-bold');
+                btn.classList.add('text-wood-400');
+            });
+            // 簡單處理，實際可用 dataset 判斷
+            const index = ['record', 'list', 'stock', 'history'].indexOf(tabName);
+            if(index > -1) {
+               document.querySelectorAll('.nav-btn')[index].classList.add('text-sun-600', 'font-bold');
+               document.querySelectorAll('.nav-btn')[index].classList.remove('text-wood-400');
+            }
+            
+            renderView();
+        }
+
+        function renderView() {
+            const container = document.getElementById('app-content');
+            container.innerHTML = '';
+
+            if (currentTab === 'record') renderRecordView(container);
+            else if (currentTab === 'list') renderRecordListView(container);
+            else if (currentTab === 'stock') renderStockView(container);
+            else if (currentTab === 'history') renderHistoryView(container);
+            else if (currentTab === 'settings') renderSettingsView(container);
+        }
+
+        // --- 1. 紀錄功能 (流程 wizard) ---
+        function renderRecordView(container) {
+            // 檢查是否有使用者與食物
+            const hasUsers = db.users.length > 0;
+            const hasFood = db.foods.starch.length + db.foods.protein.length + db.foods.produce.length > 0;
+
+            if (!hasUsers || !hasFood) {
+                container.innerHTML = `
+                    <div class="flex flex-col items-center justify-center h-full text-center p-6">
+                        <div class="text-6xl text-wood-200 mb-4"><i class="fa-solid fa-clipboard-question"></i></div>
+                        <h2 class="text-xl font-bold text-wood-600 mb-2">資料不足</h2>
+                        <p class="text-wood-500 mb-6">請先至「設定」頁面新增用餐人與食物種類。</p>
+                        <button onclick="switchTab('settings')" class="btn-primary px-6 py-3 rounded-xl shadow-lg w-full">前往設定</button>
+                    </div>
+                `;
+                return;
+            }
+
+            // Step Header
+            const stepTitle = ['選擇用餐人', '選擇時間', '選擇類型', '選擇餐點'];
+            let html = `
+                <div class="mb-6">
+                    <div class="flex items-center justify-between mb-4 px-2">
+                        <h2 class="text-2xl font-bold text-wood-800">
+                            <span class="text-sun-400 text-lg mr-1">Step ${recordState.step}</span>
+                            ${stepTitle[recordState.step-1]}
+                        </h2>
+                        ${recordState.step > 1 ? `<button onclick="prevStep()" class="text-wood-400 text-sm hover:text-wood-600">上一步</button>` : ''}
+                    </div>
+                    <div class="h-1.5 bg-wood-100 rounded-full overflow-hidden">
+                        <div class="h-full bg-sun-400 transition-all duration-300" style="width: ${recordState.step * 25}%"></div>
+                    </div>
+                </div>
+            `;
+
+            // Step Content
+            html += `<div class="animate-fade-in space-y-4">`;
+
+            if (recordState.step === 1) { // 用餐人
+                html += `<div class="grid grid-cols-2 gap-3">`;
+                db.users.forEach(u => {
+                    const isSelected = recordState.userId == u.id;
+                    html += `
+                        <button onclick="setRecordData('userId', ${u.id}, true)" class="p-4 rounded-xl border-2 text-left transition-all ${isSelected ? 'border-sun-400 bg-sun-50' : 'border-wood-100 bg-white'}">
+                            <i class="fa-solid fa-user ${isSelected ? 'text-sun-500' : 'text-wood-300'} text-2xl mb-2 block"></i>
+                            <span class="font-bold ${isSelected ? 'text-wood-800' : 'text-wood-500'}">${u.name}</span>
+                        </button>
+                    `;
+                });
+                html += `</div>`;
+            } 
+            else if (recordState.step === 2) { // 時間
+                const today = new Date().toISOString().split('T')[0];
+                const tmr = new Date(new Date().getTime() + 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+                
+                html += `
+                    <div class="grid grid-cols-1 gap-3">
+                        <button onclick="setRecordData('dateMode', 'today', true)" class="p-4 rounded-xl wood-card flex items-center justify-between ${recordState.dateMode === 'today' ? 'ring-2 ring-sun-400 bg-sun-50' : ''}">
+                            <span class="font-bold text-wood-700">今天 (${today})</span>
+                            <i class="fa-solid fa-calendar-day text-wood-400"></i>
+                        </button>
+                        <button onclick="setRecordData('dateMode', 'tomorrow', true)" class="p-4 rounded-xl wood-card flex items-center justify-between ${recordState.dateMode === 'tomorrow' ? 'ring-2 ring-sun-400 bg-sun-50' : ''}">
+                            <span class="font-bold text-wood-700">明天 (${tmr})</span>
+                            <i class="fa-regular fa-calendar-plus text-wood-400"></i>
+                        </button>
+                        <div class="p-4 rounded-xl wood-card ${recordState.dateMode === 'custom' ? 'ring-2 ring-sun-400 bg-sun-50' : ''}">
+                            <div class="flex items-center mb-2" onclick="setRecordData('dateMode', 'custom', false)">
+                                <input type="radio" name="dmode" ${recordState.dateMode === 'custom' ? 'checked' : ''} class="mr-2 text-sun-500 focus:ring-sun-500">
+                                <span class="font-bold text-wood-700">自行選擇日期</span>
+                            </div>
+                            <input type="date" id="customDateInput" value="${recordState.customDate || today}" 
+                                onchange="setRecordData('customDate', this.value, true)"
+                                class="w-full mt-2 p-2 border border-wood-200 rounded-lg focus:outline-none focus:border-sun-400 bg-white">
+                        </div>
+                    </div>
+                `;
+            }
+            else if (recordState.step === 3) { // 類型
+                const types = ['早餐', '午餐', '晚餐', '下午茶', '點心', '其他'];
+                html += `<div class="grid grid-cols-2 gap-3">`;
+                types.forEach(t => {
+                     const isSelected = recordState.mealType === t;
+                     html += `
+                        <button onclick="setRecordData('mealType', '${t}', true)" class="p-4 rounded-xl border text-center font-bold ${isSelected ? 'bg-sun-400 text-white border-sun-400' : 'bg-white text-wood-600 border-wood-200'}">
+                            ${t}
+                        </button>
+                     `;
+                });
+                html += `</div>`;
+            }
+            else if (recordState.step === 4) { // 食物
+                // 呈現三大分類
+                const cats = { 'starch': '澱粉', 'protein': '蛋白質', 'produce': '蔬果' };
+                html += `<div class="pb-20">`; // padding for fixed button
+                for (let key in cats) {
+                    html += `<h3 class="text-wood-500 font-bold mb-2 mt-4 ml-1 flex items-center"><i class="fa-solid fa-caret-right mr-2"></i>${cats[key]}</h3>`;
+                    html += `<div class="grid grid-cols-2 gap-3">`;
+                    
+                    if (db.foods[key].length === 0) {
+                        html += `<div class="col-span-2 text-gray-400 text-sm italic pl-2">無項目</div>`;
+                    }
+
+                    db.foods[key].forEach(food => {
+                        const isStock = food.inStock;
+                        const isSelected = recordState.selectedFoods.includes(food.id);
+                        
+                        html += `
+                        <div class="relative ${isStock ? '' : 'disabled-food'}">
+                            <label class="block p-3 rounded-xl wood-card cursor-pointer transition-all h-full ${isSelected ? 'ring-2 ring-sun-400 bg-sun-50' : ''} ${!isStock ? 'bg-gray-100' : ''}">
+                                <input type="checkbox" class="hidden" 
+                                    onchange="toggleFoodSelection(${food.id})" ${isSelected ? 'checked' : ''} ${!isStock ? 'disabled' : ''}>
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-full bg-wood-50 flex items-center justify-center text-wood-500 text-lg">
+                                        <i class="fa-solid ${food.icon || 'fa-utensils'}"></i>
+                                    </div>
+                                    <div class="flex-1">
+                                        <div class="font-bold text-wood-700 ${!isStock ? 'text-gray-400 line-through' : ''}">${food.name}</div>
+                                        ${!isStock ? '<div class="text-xs text-red-400">缺貨</div>' : ''}
+                                    </div>
+                                    ${isSelected ? '<i class="fa-solid fa-circle-check text-sun-400 text-xl"></i>' : ''}
+                                </div>
+                            </label>
+                        </div>`;
+                    });
+                    html += `</div>`;
+                }
+                html += `</div>`;
+
+                // 確認按鈕 (Fixed at bottom above nav)
+                html += `
+                    <div class="fixed bottom-20 left-0 w-full p-4 bg-gradient-to-t from-white via-white to-transparent">
+                        <button onclick="confirmRecord()" class="w-full bg-sun-400 text-white font-bold text-lg py-4 rounded-2xl shadow-lg hover:bg-sun-500 active:scale-95 transition-transform">
+                            完成選擇 <i class="fa-solid fa-check ml-1"></i>
+                        </button>
+                    </div>
+                `;
+            }
+
+            html += `</div>`; // end content
+            container.innerHTML = html;
+        }
+
+        function prevStep() {
+            if (recordState.step > 1) {
+                recordState.step--;
+                renderView();
+            }
+        }
+
+        function setRecordData(key, value, next) {
+            recordState[key] = value;
+            if (key === 'dateMode' && value === 'custom') {
+                 // 不自動跳轉，等待日期輸入
+                 renderView();
+                 return; 
+            }
+            if (key === 'customDate') {
+                recordState.dateMode = 'custom';
+            }
+            
+            if (next) {
+                recordState.step++;
+            }
+            renderView();
+        }
+
+        function toggleFoodSelection(id) {
+            const index = recordState.selectedFoods.indexOf(id);
+            if (index > -1) {
+                recordState.selectedFoods.splice(index, 1);
+            } else {
+                recordState.selectedFoods.push(id);
+            }
+            renderView();
+        }
+
+        function confirmRecord() {
+            if (recordState.selectedFoods.length === 0) {
+                showModal('提示', '您尚未選擇任何食物喔！');
+                return;
+            }
+
+            // Get Date String
+            let dateStr = '';
+            if (recordState.dateMode === 'today') dateStr = new Date().toISOString().split('T')[0];
+            else if (recordState.dateMode === 'tomorrow') dateStr = new Date(new Date().getTime() + 86400000).toISOString().split('T')[0];
+            else dateStr = recordState.customDate;
+
+            // Get User Name
+            const user = db.users.find(u => u.id == recordState.userId);
+            
+            // Get Food Details
+            const foodNames = [];
+            ['starch', 'protein', 'produce'].forEach(cat => {
+                db.foods[cat].forEach(f => {
+                    if (recordState.selectedFoods.includes(f.id)) {
+                        foodNames.push(f.name);
+                    }
+                });
+            });
+
+            const msg = `
+                <div class="text-left bg-wood-50 p-3 rounded-lg mb-2">
+                    <p><strong>用餐人：</strong>${user.name}</p>
+                    <p><strong>時間：</strong>${dateStr} (${recordState.mealType})</p>
+                    <p><strong>內容：</strong>${foodNames.join('、')}</p>
+                </div>
+                確定要儲存這筆紀錄嗎？
+            `;
+
+            showModal('確認紀錄', msg, () => {
+                const newRecord = {
+                    id: Date.now(),
+                    userId: recordState.userId,
+                    userName: user.name,
+                    date: dateStr,
+                    mealType: recordState.mealType,
+                    itemIds: [...recordState.selectedFoods],
+                    timestamp: new Date().toISOString()
+                };
+                db.records.push(newRecord);
+                logAction('新增紀錄', `${user.name} - ${dateStr} ${recordState.mealType}`);
+                saveDB();
+                
+                // Reset State
+                recordState = { step: 1, userId: null, dateMode: 'today', customDate: '', mealType: '', selectedFoods: [] };
+                
+                switchTab('list');
+            });
+        }
+
+        // --- 2. 紀錄列表 (View Records) ---
+        function renderRecordListView(container) {
+            if (db.records.length === 0) {
+                container.innerHTML = `<div class="text-center text-wood-400 mt-20">目前沒有任何紀錄</div>`;
+                return;
+            }
+
+            // 排序：日期(新到舊) -> 時段 -> 人
+            // 這裡簡單用 Date string 比較，因為格式是 YYYY-MM-DD
+            const sorted = [...db.records].sort((a, b) => {
+                // Future first
+                if (a.date !== b.date) return b.date.localeCompare(a.date);
+                return b.timestamp.localeCompare(a.timestamp);
+            });
+
+            let html = `<div class="space-y-4">`;
+            
+            sorted.forEach(rec => {
+                // Find Food Items
+                let itemsHtml = '';
+                ['starch', 'protein', 'produce'].forEach(cat => {
+                    db.foods[cat].forEach(f => {
+                        if (rec.itemIds.includes(f.id)) {
+                            itemsHtml += `<span class="inline-block bg-wood-50 text-wood-600 text-xs px-2 py-1 rounded-md mr-1 mb-1 border border-wood-100"><i class="fa-solid ${f.icon} mr-1 text-sun-500"></i>${f.name}</span>`;
+                        }
+                    });
+                });
+
+                // Checkbox for deletion
+                html += `
+                    <div class="wood-card p-4 rounded-xl relative group">
+                        <button onclick="deleteRecord(${rec.id})" class="absolute top-2 right-2 text-wood-300 hover:text-red-400 p-2">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                        
+                        <div class="flex items-center mb-2">
+                            <div class="bg-sun-400 text-white text-xs font-bold px-2 py-1 rounded mr-2">
+                                ${rec.date}
+                            </div>
+                            <div class="text-wood-500 text-sm font-bold mr-2">${rec.mealType}</div>
+                            <div class="text-wood-800 font-bold flex items-center">
+                                <i class="fa-solid fa-user text-xs mr-1 text-wood-400"></i>${rec.userName}
+                            </div>
+                        </div>
+                        
+                        <div class="mt-2 flex flex-wrap">
+                            ${itemsHtml}
+                        </div>
+                        <div class="mt-2 text-right text-xs text-wood-300">
+                             記錄於: ${new Date(rec.timestamp).toLocaleString()}
+                        </div>
+                    </div>
+                `;
+            });
+            html += `</div>`;
+            container.innerHTML = html;
+        }
+
+        function deleteRecord(id) {
+            showModal('刪除紀錄', '確定要刪除這筆紀錄嗎？無法復原。', () => {
+                db.records = db.records.filter(r => r.id !== id);
+                logAction('刪除紀錄', `ID: ${id}`);
+                saveDB();
+                renderView();
+            });
+        }
+
+        // --- 3. 庫存管理 (Stock) ---
+        function renderStockView(container) {
+            let html = `
+                <div class="mb-4 flex justify-between items-center">
+                    <h2 class="text-xl font-bold text-wood-700">缺貨管理</h2>
+                    <button onclick="resetAllStock()" class="text-sm bg-sun-100 text-sun-600 px-3 py-1 rounded-lg border border-sun-200">
+                        <i class="fa-solid fa-rotate-right mr-1"></i>全部補貨
+                    </button>
+                </div>
+                <p class="text-sm text-wood-500 mb-4 bg-wood-50 p-3 rounded-lg border border-wood-100">
+                    <i class="fa-solid fa-circle-info mr-1"></i> 請勾選目前「缺貨」的項目，這些項目在點餐時將會變成反灰無法選擇。
+                </p>
+            `;
+
+            const cats = { 'starch': '澱粉', 'protein': '蛋白質', 'produce': '蔬果' };
+            for (let key in cats) {
+                html += `<h3 class="text-wood-600 font-bold mt-4 mb-2">${cats[key]}</h3>`;
+                html += `<div class="grid grid-cols-2 gap-3">`;
+                
+                if(db.foods[key].length === 0) html += `<span class="text-gray-400 text-sm ml-2">無資料</span>`;
+
+                db.foods[key].forEach(food => {
+                    // Checkbox logic: checked means OUT of stock? 
+                    // Prompt says: "decide which are out of stock... toggle checkbox... click confirm".
+                    // Let's make it intuitive: Toggle switch. ON = In Stock, OFF = Out of Stock.
+                    // Or follow prompt: "Check box for OUT OF STOCK".
+                    // Let's stick to prompt: Checkbox = Out of stock.
+                    
+                    const isOutOfStock = !food.inStock;
+                    
+                    html += `
+                        <label class="flex items-center p-3 rounded-xl border transition-all cursor-pointer ${isOutOfStock ? 'bg-gray-100 border-gray-300' : 'bg-white border-wood-200'}">
+                            <input type="checkbox" onchange="toggleStock('${key}', ${food.id}, this.checked)" 
+                                class="w-5 h-5 accent-gray-500 mr-3" ${isOutOfStock ? 'checked' : ''}>
+                            <div class="flex-1">
+                                <div class="font-bold text-wood-700 ${isOutOfStock ? 'text-gray-500' : ''}">${food.name}</div>
+                                <div class="text-xs ${isOutOfStock ? 'text-red-500 font-bold' : 'text-green-600'}">
+                                    ${isOutOfStock ? '缺貨中' : '有庫存'}
+                                </div>
+                            </div>
+                        </label>
+                    `;
+                });
+                html += `</div>`;
+            }
+            container.innerHTML = html;
+        }
+
+        function toggleStock(category, id, isOutOfStock) {
+            const food = db.foods[category].find(f => f.id === id);
+            if (food) {
+                food.inStock = !isOutOfStock; // Checkbox checked = Out of stock = inStock false
+                saveDB();
+                renderView(); // Re-render to update UI styles
+            }
+        }
+
+        function resetAllStock() {
+            showModal('全部補貨', '確定將所有食材設為「有庫存」狀態？', () => {
+                ['starch', 'protein', 'produce'].forEach(cat => {
+                    db.foods[cat].forEach(f => f.inStock = true);
+                });
+                logAction('庫存管理', '重置所有庫存為有貨');
+                saveDB();
+                renderView();
+            });
+        }
+
+        // --- 4. 歷史歷程 (Logs) ---
+        function renderHistoryView(container) {
+            let html = `<h2 class="text-xl font-bold text-wood-700 mb-4">歷史操作紀錄</h2>`;
+            html += `<div class="space-y-3">`;
+            db.logs.forEach(log => {
+                html += `
+                    <div class="flex items-start p-3 bg-white border-l-4 border-wood-300 rounded shadow-sm">
+                        <div class="flex-1">
+                            <div class="text-xs text-wood-400 mb-1">${new Date(log.timestamp).toLocaleString()}</div>
+                            <div class="font-bold text-wood-700">${log.action}</div>
+                            <div class="text-sm text-wood-600">${log.detail}</div>
+                        </div>
+                    </div>
+                `;
+            });
+            html += `</div>`;
+            container.innerHTML = html;
+        }
+
+        // --- 5. 設定 (Settings) ---
+        // 包含：維護食物種類、維護用餐人、匯入匯出
+        let settingsTab = 'food'; // food, user, data
+
+        function renderSettingsView(container) {
+            let html = `
+                <div class="flex space-x-2 mb-6 border-b border-wood-200 pb-2 overflow-x-auto">
+                    <button onclick="switchSettingsTab('food')" class="px-4 py-2 rounded-lg font-bold whitespace-nowrap ${settingsTab==='food'?'bg-wood-500 text-white':'text-wood-500 hover:bg-wood-100'}">食物清單</button>
+                    <button onclick="switchSettingsTab('user')" class="px-4 py-2 rounded-lg font-bold whitespace-nowrap ${settingsTab==='user'?'bg-wood-500 text-white':'text-wood-500 hover:bg-wood-100'}">用餐人</button>
+                    <button onclick="switchSettingsTab('data')" class="px-4 py-2 rounded-lg font-bold whitespace-nowrap ${settingsTab==='data'?'bg-wood-500 text-white':'text-wood-500 hover:bg-wood-100'}">資料備份</button>
+                </div>
+            `;
+
+            if (settingsTab === 'food') {
+                html += `
+                    <div class="bg-wood-50 p-4 rounded-xl border border-wood-100 mb-6">
+                        <h3 class="font-bold text-wood-700 mb-3">新增食物</h3>
+                        <div class="space-y-3">
+                            <select id="newFoodCat" class="w-full p-2 rounded-lg border border-wood-200">
+                                <option value="starch">澱粉類</option>
+                                <option value="protein">蛋白質類</option>
+                                <option value="produce">蔬果類</option>
+                            </select>
+                            <input type="text" id="newFoodName" placeholder="食物名稱 (必填)" class="w-full p-2 rounded-lg border border-wood-200">
+                            <select id="newFoodIcon" class="w-full p-2 rounded-lg border border-wood-200">
+                                <option value="">選擇圖示 (Font Awesome)</option>
+                                ${FOOD_ICONS.map(i => `<option value="${i.value}">${i.label}</option>`).join('')}
+                            </select>
+                            <button onclick="addFood()" class="w-full btn-primary py-2 rounded-lg shadow">新增</button>
+                        </div>
+                    </div>
+
+                    <h3 class="font-bold text-wood-700 mb-2">刪除食物 (勾選後刪除)</h3>
+                    <div id="deleteFoodList" class="space-y-4">
+                `;
+                
+                const cats = { 'starch': '澱粉', 'protein': '蛋白質', 'produce': '蔬果' };
+                for (let key in cats) {
+                    html += `<div><h4 class="text-sm font-bold text-wood-500 mb-2">${cats[key]}</h4>`;
+                    db.foods[key].forEach(f => {
+                         html += `
+                            <label class="flex items-center justify-between p-3 bg-white mb-2 rounded border border-wood-100">
+                                <span class="flex items-center"><i class="fa-solid ${f.icon} w-6 text-center text-wood-400 mr-2"></i>${f.name}</span>
+                                <input type="checkbox" class="delete-food-check w-5 h-5 accent-red-500" data-cat="${key}" data-id="${f.id}">
+                            </label>
+                         `;
+                    });
+                    html += `</div>`;
+                }
+                
+                html += `</div>
+                    <button onclick="deleteSelectedFoods()" class="w-full bg-red-400 text-white font-bold py-3 rounded-xl mt-4 shadow hover:bg-red-500">刪除選取項目</button>
+                `;
+
+            } else if (settingsTab === 'user') {
+                html += `
+                    <div class="bg-wood-50 p-4 rounded-xl border border-wood-100 mb-6">
+                        <h3 class="font-bold text-wood-700 mb-3">新增用餐人</h3>
+                        <div class="flex gap-2">
+                            <input type="text" id="newUserName" placeholder="姓名" class="flex-1 p-2 rounded-lg border border-wood-200">
+                            <button onclick="addUser()" class="btn-primary px-4 py-2 rounded-lg shadow">新增</button>
+                        </div>
+                    </div>
+                    
+                    <h3 class="font-bold text-wood-700 mb-2">管理用餐人</h3>
+                    <div class="space-y-2">
+                `;
+                db.users.forEach(u => {
+                    html += `
+                        <label class="flex items-center justify-between p-3 bg-white rounded border border-wood-100">
+                            <span class="font-bold text-wood-700">${u.name}</span>
+                            <input type="checkbox" class="delete-user-check w-5 h-5 accent-red-500" data-id="${u.id}">
+                        </label>
+                    `;
+                });
+                html += `</div>
+                    <button onclick="deleteSelectedUsers()" class="w-full bg-red-400 text-white font-bold py-3 rounded-xl mt-4 shadow hover:bg-red-500">刪除選取的人 (包含紀錄)</button>
+                    <p class="text-xs text-red-400 mt-2 text-center">* 警告：刪除用餐人將一併刪除該人的所有歷史紀錄</p>
+                `;
+
+            } else if (settingsTab === 'data') {
+                html += `
+                    <div class="space-y-4">
+                        <div class="p-4 bg-white rounded-xl border border-wood-200 shadow-sm">
+                            <h3 class="font-bold text-wood-700 mb-2"><i class="fa-solid fa-file-export mr-2"></i>匯出資料</h3>
+                            <p class="text-sm text-wood-500 mb-4">將目前的設定與紀錄匯出成 JSON 檔案。</p>
+                            <button onclick="exportData()" class="w-full btn-primary py-2 rounded-lg">下載備份</button>
+                        </div>
+
+                        <div class="p-4 bg-white rounded-xl border border-wood-200 shadow-sm">
+                            <h3 class="font-bold text-wood-700 mb-2"><i class="fa-solid fa-file-import mr-2"></i>匯入資料</h3>
+                            <p class="text-sm text-wood-500 mb-4">從 JSON 檔案還原資料 (將覆蓋目前資料)。</p>
+                            <input type="file" id="importFile" accept=".json" class="block w-full text-sm text-slate-500
+                              file:mr-4 file:py-2 file:px-4
+                              file:rounded-full file:border-0
+                              file:text-sm file:font-semibold
+                              file:bg-wood-50 file:text-wood-700
+                              hover:file:bg-wood-100 mb-2
+                            "/>
+                            <button onclick="importData()" class="w-full bg-wood-500 text-white py-2 rounded-lg hover:bg-wood-600">確認匯入</button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function switchSettingsTab(tab) {
+            settingsTab = tab;
+            renderView();
+        }
+
+        // Settings Logic
+        function addFood() {
+            const cat = document.getElementById('newFoodCat').value;
+            const name = document.getElementById('newFoodName').value.trim();
+            const icon = document.getElementById('newFoodIcon').value || 'fa-utensils';
+
+            if (!name) {
+                showModal('錯誤', '請輸入食物名稱');
+                return;
+            }
+            
+            db.foods[cat].push({
+                id: Date.now(),
+                name: name,
+                icon: icon,
+                inStock: true
+            });
+            logAction('新增食物', `${name} (${cat})`);
+            saveDB();
+            renderView();
+        }
+
+        function deleteSelectedFoods() {
+            const checks = document.querySelectorAll('.delete-food-check:checked');
+            if (checks.length === 0) return;
+
+            showModal('確認刪除', `確定要刪除這 ${checks.length} 項食物嗎？`, () => {
+                checks.forEach(chk => {
+                    const cat = chk.dataset.cat;
+                    const id = parseInt(chk.dataset.id);
+                    db.foods[cat] = db.foods[cat].filter(f => f.id !== id);
+                });
+                logAction('刪除食物', `刪除了 ${checks.length} 個項目`);
+                saveDB();
+                renderView();
+            });
+        }
+
+        function addUser() {
+            const name = document.getElementById('newUserName').value.trim();
+            if (!name) return;
+            
+            db.users.push({ id: Date.now(), name: name });
+            logAction('新增用戶', name);
+            saveDB();
+            renderView();
+        }
+
+        function deleteSelectedUsers() {
+            const checks = document.querySelectorAll('.delete-user-check:checked');
+            if (checks.length === 0) return;
+
+            showModal('危險操作', `確定要刪除這 ${checks.length} 位用餐人嗎？<br><strong>所有相關紀錄也會一併消失！</strong>`, () => {
+                const idsToDelete = Array.from(checks).map(c => parseInt(c.dataset.id));
+                
+                // Remove Users
+                db.users = db.users.filter(u => !idsToDelete.includes(u.id));
+                
+                // Remove Records
+                const initialCount = db.records.length;
+                db.records = db.records.filter(r => !idsToDelete.includes(r.userId));
+                const removedCount = initialCount - db.records.length;
+
+                logAction('刪除用戶', `刪除 ID: ${idsToDelete.join(',')} 及 ${removedCount} 筆紀錄`);
+                saveDB();
+                renderView();
+            });
+        }
+
+        function exportData() {
+            const dataStr = JSON.stringify(db, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `morning_eats_backup_${new Date().toISOString().slice(0,10)}.json`;
+            a.click();
+            logAction('資料匯出', '使用者下載備份');
+        }
+
+        function importData() {
+            const fileInput = document.getElementById('importFile');
+            const file = fileInput.files[0];
+            if (!file) {
+                showModal('錯誤', '請選擇檔案');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    // Basic validation
+                    if (imported.users && imported.foods && imported.records) {
+                        showModal('確認還原', '確定要還原資料嗎？這將覆蓋現有所有資料。', () => {
+                            db = imported;
+                            saveDB();
+                            logAction('資料匯入', '從備份檔案還原');
+                            alert('匯入成功！'); // System alert is ok here as a final ack, but let's use render
+                            switchTab('record');
+                        });
+                    } else {
+                        throw new Error('格式不符');
+                    }
+                } catch (err) {
+                    showModal('錯誤', '檔案格式錯誤，無法匯入。');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // --- Custom Modal Helper ---
+        function showModal(title, htmlMessage, onConfirm = null) {
+            const modal = document.getElementById('custom-modal');
+            const titleEl = document.getElementById('modal-title');
+            const msgEl = document.getElementById('modal-message');
+            const actionsEl = document.getElementById('modal-actions');
+
+            titleEl.textContent = title;
+            msgEl.innerHTML = htmlMessage;
+
+            let btns = `<button onclick="closeModal()" class="px-4 py-2 text-wood-500 font-bold hover:bg-wood-50 rounded-lg">取消</button>`;
+            
+            // 這裡需要用個全域變數或閉包來處理 confirm callback
+            // 為簡化，我們動態生成按鈕並綁定事件
+            const confirmBtn = document.createElement('button');
+            confirmBtn.className = "px-4 py-2 bg-sun-400 text-white font-bold rounded-lg shadow hover:bg-sun-500";
+            confirmBtn.textContent = "確認";
+            
+            actionsEl.innerHTML = '';
+            
+            // 如果只有提示訊息 (onConfirm is null)，只顯示"好"
+            if (!onConfirm) {
+                 const okBtn = document.createElement('button');
+                 okBtn.className = "px-4 py-2 bg-sun-400 text-white font-bold rounded-lg shadow";
+                 okBtn.textContent = "知道了";
+                 okBtn.onclick = closeModal;
+                 actionsEl.appendChild(okBtn);
+            } else {
+                const cancelBtn = document.createElement('button');
+                cancelBtn.className = "px-4 py-2 text-wood-500 font-bold hover:bg-wood-50 rounded-lg";
+                cancelBtn.textContent = "取消";
+                cancelBtn.onclick = closeModal;
+                
+                confirmBtn.onclick = () => {
+                    onConfirm();
+                    closeModal();
+                };
+                
+                actionsEl.appendChild(cancelBtn);
+                actionsEl.appendChild(confirmBtn);
+            }
+
+            modal.classList.remove('hidden');
+            modal.querySelector('.modal-content').classList.add('modal-enter');
+            setTimeout(() => modal.querySelector('.modal-content').classList.add('modal-enter-active'), 10);
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('custom-modal');
+            const content = modal.querySelector('.modal-content');
+            content.classList.remove('modal-enter-active');
+            content.classList.add('modal-exit');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                content.classList.remove('modal-exit', 'modal-enter');
+            }, 200);
+        }
+
+        // --- App Start ---
+        window.onload = init;
+
+    </script>
+</body>
+</html>
